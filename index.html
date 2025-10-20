@@ -530,6 +530,7 @@
         let startTime = null;
         let playerTime = null;
         let hasPressed = false;
+        let isGameStarted = false; // 게임 시작 여부 체크
 
         // 화면 전환
         function showScreen(screenId) {
@@ -632,7 +633,7 @@
             showScreen('lobbyScreen');
             document.getElementById('roomCodeDisplay').textContent = roomCode;
 
-            // 방 정보 리스너
+            // 방 정보 리스너 (실시간 감지)
             database.ref('rooms/' + roomCode).on('value', (snapshot) => {
                 const room = snapshot.val();
                 if (!room) {
@@ -640,6 +641,8 @@
                     location.reload();
                     return;
                 }
+
+                console.log('방 상태 업데이트:', room.status);
 
                 // 목표 시간 표시
                 document.getElementById('targetTimeDisplay').textContent = room.targetTime + '초';
@@ -655,11 +658,11 @@
                 // 게임 시작됨
                 if (room.status === 'playing') {
                     startGamePlay(room.targetTime);
-                    
-                    // 게임 중 모든 플레이어 완료 체크 (방장만)
-                    if (isHost) {
-                        checkAllPlayersFinishedAuto(room.players);
-                    }
+                }
+
+                // 게임 중 - 방장이 실시간으로 완료 체크
+                if (room.status === 'playing' && isHost && room.players) {
+                    checkAllPlayersFinishedAuto(room.players);
                 }
 
                 // 게임 종료됨
@@ -699,11 +702,20 @@
 
         // 게임 플레이 시작
         function startGamePlay(targetTime) {
+            // 이미 게임이 시작된 경우 중복 실행 방지
+            if (isGameStarted) {
+                console.log('게임이 이미 시작됨');
+                return;
+            }
+            
+            isGameStarted = true;
             showScreen('gameScreen');
             document.getElementById('gameTargetTime').textContent = targetTime;
             
             hasPressed = false;
             startTime = Date.now();
+
+            console.log('게임 시작!');
 
             // 타이머 시작
             gameTimer = setInterval(() => {
@@ -734,43 +746,54 @@
                 database.ref('rooms/' + currentRoom + '/players/' + currentPlayer.id).update({
                     time: playerTime,
                     ready: true
+                }).then(() => {
+                    console.log('기록 저장 완료:', playerTime);
+                    // 저장 후 즉시 체크
+                    if (isHost) {
+                        setTimeout(checkAllPlayersNow, 500);
+                    }
                 });
-
-                // 모든 플레이어가 완료했는지 확인
-                checkAllPlayersFinished();
             }
         }
 
-        // 모든 플레이어 완료 확인 (한 번만)
-        function checkAllPlayersFinished() {
+        // 모든 플레이어 완료 즉시 체크
+        function checkAllPlayersNow() {
             database.ref('rooms/' + currentRoom + '/players').once('value', (snapshot) => {
                 const players = snapshot.val();
-                const allReady = Object.values(players).every(p => p.ready);
+                if (!players) return;
 
-                if (allReady && isHost) {
-                    // 결과 계산 및 게임 종료
-                    setTimeout(() => {
-                        database.ref('rooms/' + currentRoom).update({
-                            status: 'finished'
-                        });
-                    }, 1000);
+                console.log('현재 플레이어 상태:', players);
+                
+                const playerArray = Object.values(players);
+                const allFinished = playerArray.every(p => p.ready === true && p.time != null);
+                
+                console.log('모두 완료?', allFinished, '총 인원:', playerArray.length);
+
+                if (allFinished) {
+                    console.log('게임 종료 처리 시작!');
+                    database.ref('rooms/' + currentRoom).update({
+                        status: 'finished'
+                    });
                 }
             });
         }
 
-        // 모든 플레이어 완료 자동 체크 (실시간)
+        // 실시간 플레이어 완료 체크 (Firebase 리스너에서 사용)
         function checkAllPlayersFinishedAuto(players) {
             if (!isHost || !players) return;
             
-            const allReady = Object.values(players).every(p => p.ready && p.time !== null && p.time !== undefined);
+            console.log('자동 체크 - 플레이어 상태:', players);
             
-            if (allReady) {
-                // 결과 계산 및 게임 종료
-                setTimeout(() => {
-                    database.ref('rooms/' + currentRoom).update({
-                        status: 'finished'
-                    });
-                }, 1000);
+            const playerArray = Object.values(players);
+            const allFinished = playerArray.every(p => p.ready === true && p.time != null);
+            
+            console.log('자동 체크 - 모두 완료?', allFinished);
+
+            if (allFinished) {
+                console.log('자동 체크 - 게임 종료!');
+                database.ref('rooms/' + currentRoom).update({
+                    status: 'finished'
+                });
             }
         }
 
@@ -778,6 +801,14 @@
         function showResults(room) {
             showScreen('resultsScreen');
             document.removeEventListener('keydown', handleSpacebar);
+            
+            // 게임 타이머 정리
+            if (gameTimer) {
+                clearInterval(gameTimer);
+                gameTimer = null;
+            }
+
+            console.log('결과 화면 표시');
 
             const players = Object.entries(room.players).map(([id, player]) => ({
                 id,
@@ -826,6 +857,12 @@
         function restartGame() {
             if (!isHost) return;
 
+            console.log('게임 재시작');
+            
+            // 게임 상태 초기화
+            isGameStarted = false;
+            hasPressed = false;
+
             // 모든 플레이어 ready 상태 초기화
             database.ref('rooms/' + currentRoom + '/players').once('value', (snapshot) => {
                 const players = snapshot.val();
@@ -845,14 +882,22 @@
 
         // 로비로 돌아가기
         function backToLobby() {
+            console.log('로비로 돌아가기');
+            
+            // 게임 상태 초기화
+            isGameStarted = false;
+            hasPressed = false;
+            
             database.ref('rooms/' + currentRoom + '/players/' + currentPlayer.id).update({
                 ready: false,
                 time: null
             });
 
-            database.ref('rooms/' + currentRoom).update({
-                status: 'waiting'
-            });
+            if (isHost) {
+                database.ref('rooms/' + currentRoom).update({
+                    status: 'waiting'
+                });
+            }
         }
 
         // 방 나가기
