@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timer Challenge - 타이머 맞추기</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* 배경 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .background-shapes {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .shape {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .shape:nth-child(1) { width: 80px; height: 80px; top: 10%; left: 10%; animation-delay: 0s; }
+        .shape:nth-child(2) { width: 60px; height: 60px; top: 70%; left: 80%; animation-delay: 1s; }
+        .shape:nth-child(3) { width: 100px; height: 100px; top: 40%; left: 90%; animation-delay: 2s; }
+        .shape:nth-child(4) { width: 70px; height: 70px; top: 80%; left: 20%; animation-delay: 1.5s; }
+
+        #app {
+            position: relative;
+            z-index: 1;
+            width: 90%;
+            max-width: 900px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.2em;
+        }
+
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        /* 입장 화면 */
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            border: 3px solid #667eea;
+            border-radius: 15px;
+            font-size: 1.1em;
+            transition: all 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #764ba2;
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+            transform: scale(1.02);
+        }
+
+        button {
+            width: 100%;
+            padding: 18px;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.3em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin-bottom: 15px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(245, 87, 108, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(79, 172, 254, 0.4);
+        }
+
+        /* 로비 화면 */
+        .lobby-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 20px;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .lobby-info h2 {
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .target-time {
+            font-size: 3em;
+            font-weight: bold;
+            margin: 15px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .players-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+        }
+
+        .players-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .player-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .player-item {
+            background: white;
+            padding: 15px;
+            border-radius: 15px;
+            border: 3px solid #667eea;
+            text-align: center;
+            font-weight: bold;
+            color: #333;
+            transition: all 0.3s;
+        }
+
+        .player-item.host {
+            background: linear-gradient(135deg, #ffd89b 0%, #19547b 100%);
+            color: white;
+            border-color: #19547b;
+        }
+
+        .player-item.ready {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            border-color: #a8edea;
+        }
+
+        /* 게임 화면 */
+        .game-container {
+            text-align: center;
+        }
+
+        .timer-display {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            border-radius: 25px;
+            margin: 30px 0;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .timer-label {
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            opacity: 0.9;
+        }
+
+        .timer-value {
+            font-size: 6em;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .status-text {
+            font-size: 1.8em;
+            margin: 25px 0;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .instruction {
+            background: #fff3cd;
+            border: 3px solid #ffc107;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            font-size: 1.3em;
+            color: #856404;
+            font-weight: bold;
+        }
+
+        /* 결과 화면 */
+        .results-container {
+            text-align: center;
+        }
+
+        .winner-banner {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 25px;
+            margin-bottom: 30px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .winner-banner h2 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .winner-name {
+            font-size: 3em;
+            font-weight: bold;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .rankings {
+            background: #f8f9fa;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 25px;
+        }
+
+        .rankings h3 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .rank-item {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+            border: 3px solid #e0e0e0;
+        }
+
+        .rank-item:hover {
+            transform: translateX(10px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .rank-item.first {
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            border-color: #ffd700;
+        }
+
+        .rank-item.second {
+            background: linear-gradient(135deg, #c0c0c0 0%, #e8e8e8 100%);
+            border-color: #c0c0c0;
+        }
+
+        .rank-item.third {
+            background: linear-gradient(135deg, #cd7f32 0%, #daa520 100%);
+            border-color: #cd7f32;
+        }
+
+        .rank-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            min-width: 50px;
+        }
+
+        .rank-item.first .rank-number { color: #b8860b; }
+        .rank-item.second .rank-number { color: #696969; }
+        .rank-item.third .rank-number { color: #8b4513; }
+
+        .rank-info {
+            flex: 1;
+            text-align: left;
+            margin: 0 20px;
+        }
+
+        .rank-player-name {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .rank-time {
+            font-size: 1.2em;
+            color: #666;
+        }
+
+        .rank-difference {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #f5576c;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="background-shapes">
+        <div class="shape"></div>
+        <div class="shape"></div>
+        <div class="shape"></div>
+        <div class="shape"></div>
+    </div>
+
+    <div id="app">
+        <!-- 입장 화면 -->
+        <div id="entryScreen" class="screen active">
+            <div class="container">
+                <h1>⏱️ Timer Challenge</h1>
+                <p class="subtitle">타이머 맞추기 게임</p>
+
+                <div class="input-group">
+                    <label>닉네임</label>
+                    <input type="text" id="playerName" placeholder="닉네임을 입력하세요" maxlength="10">
+                </div>
+
+                <button class="btn-primary" onclick="createRoom()">🎮 방 만들기</button>
+                
+                <div class="input-group">
+                    <label>방 코드</label>
+                    <input type="text" id="roomCode" placeholder="방 코드를 입력하세요" maxlength="6">
+                </div>
+                
+                <button class="btn-secondary" onclick="joinRoom()">🚪 방 참가하기</button>
+            </div>
+        </div>
+
+        <!-- 방장 설정 화면 -->
+        <div id="hostSetupScreen" class="screen">
+            <div class="container">
+                <h1>⚙️ 게임 설정</h1>
+                <p class="subtitle">목표 시간을 설정하세요</p>
+
+                <div class="input-group">
+                    <label>목표 시간 (초)</label>
+                    <input type="number" id="targetTime" placeholder="예: 5.3" step="0.1" min="0.1" max="60" value="5.0">
+                </div>
+
+                <button class="btn-success" onclick="finishSetup()">✅ 설정 완료</button>
+            </div>
+        </div>
+
+        <!-- 로비 화면 -->
+        <div id="lobbyScreen" class="screen">
+            <div class="container">
+                <h1>🎮 게임 로비</h1>
+                
+                <div class="lobby-info">
+                    <h2>방 코드</h2>
+                    <div class="target-time" id="roomCodeDisplay">------</div>
+                    <h2>목표 시간</h2>
+                    <div class="target-time" id="targetTimeDisplay">0.0초</div>
+                </div>
+
+                <div class="players-section">
+                    <h3>👥 참가자 목록</h3>
+                    <div class="player-list" id="playerList"></div>
+                </div>
+
+                <button class="btn-success" id="startButton" onclick="startGame()" style="display: none;">
+                    🚀 게임 시작
+                </button>
+                <button class="btn-secondary" onclick="leaveRoom()">🚪 나가기</button>
+            </div>
+        </div>
+
+        <!-- 게임 화면 -->
+        <div id="gameScreen" class="screen">
+            <div class="container">
+                <h1>⏱️ Timer Challenge</h1>
+                
+                <div class="game-container">
+                    <div class="timer-display">
+                        <div class="timer-label">현재 시간</div>
+                        <div class="timer-value" id="currentTimer">0.00</div>
+                    </div>
+
+                    <div class="status-text" id="gameStatus">스페이스바를 눌러 멈추세요!</div>
+                    
+                    <div class="instruction" id="gameInstruction">
+                        🎯 목표: <span id="gameTargetTime">0.0</span>초
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 결과 화면 -->
+        <div id="resultsScreen" class="screen">
+            <div class="container">
+                <h1>🏆 게임 결과</h1>
+                
+                <div class="results-container">
+                    <div class="winner-banner">
+                        <h2>🥇 우승자</h2>
+                        <div class="winner-name" id="winnerName">-</div>
+                    </div>
+
+                    <div class="rankings">
+                        <h3>📊 순위</h3>
+                        <div id="rankingList"></div>
+                    </div>
+
+                    <button class="btn-success" id="restartButton" onclick="restartGame()" style="display: none;">
+                        🔄 다시 시작
+                    </button>
+                    <button class="btn-secondary" onclick="backToLobby()">🏠 로비로</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <script>
+        // Firebase 설정
+        const firebaseConfig = {
+            apiKey: "AIzaSyC8upCdtmQZGTsXfR3kG_qkoXJNTsGaKzc",
+            authDomain: "timer-challenge-aa52f.firebaseapp.com",
+            databaseURL: "https://timer-challenge-aa52f-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "timer-challenge-aa52f",
+            storageBucket: "timer-challenge-aa52f.firebasestorage.app",
+            messagingSenderId: "601879901683",
+            appId: "1:601879901683:web:f20fb02561f63e5a074e86"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // 게임 상태
+        let currentRoom = null;
+        let currentPlayer = null;
+        let isHost = false;
+        let gameTimer = null;
+        let startTime = null;
+        let playerTime = null;
+        let hasPressed = false;
+
+        // 화면 전환
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // 방 만들기
+        function createRoom() {
+            const playerName = document.getElementById('playerName').value.trim();
+            if (!playerName) {
+                alert('닉네임을 입력해주세요!');
+                return;
+            }
+
+            currentPlayer = {
+                id: Date.now().toString(),
+                name: playerName,
+                isHost: true
+            };
+            isHost = true;
+
+            showScreen('hostSetupScreen');
+        }
+
+        // 설정 완료
+        function finishSetup() {
+            const targetTime = parseFloat(document.getElementById('targetTime').value);
+            if (isNaN(targetTime) || targetTime <= 0) {
+                alert('올바른 시간을 입력해주세요!');
+                return;
+            }
+
+            // 방 코드 생성
+            const roomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+            currentRoom = roomCode;
+
+            // Firebase에 방 생성
+            database.ref('rooms/' + roomCode).set({
+                hostId: currentPlayer.id,
+                targetTime: targetTime,
+                status: 'waiting',
+                players: {
+                    [currentPlayer.id]: {
+                        name: currentPlayer.name,
+                        isHost: true,
+                        ready: false
+                    }
+                }
+            });
+
+            // 로비로 이동
+            enterLobby(roomCode);
+        }
+
+        // 방 참가하기
+        function joinRoom() {
+            const playerName = document.getElementById('playerName').value.trim();
+            const roomCode = document.getElementById('roomCode').value.trim().toUpperCase();
+
+            if (!playerName) {
+                alert('닉네임을 입력해주세요!');
+                return;
+            }
+
+            if (!roomCode) {
+                alert('방 코드를 입력해주세요!');
+                return;
+            }
+
+            // 방 존재 확인
+            database.ref('rooms/' + roomCode).once('value', (snapshot) => {
+                if (snapshot.exists()) {
+                    currentPlayer = {
+                        id: Date.now().toString(),
+                        name: playerName,
+                        isHost: false
+                    };
+                    currentRoom = roomCode;
+                    isHost = false;
+
+                    // 플레이어 추가
+                    database.ref('rooms/' + roomCode + '/players/' + currentPlayer.id).set({
+                        name: playerName,
+                        isHost: false,
+                        ready: false
+                    });
+
+                    enterLobby(roomCode);
+                } else {
+                    alert('존재하지 않는 방입니다!');
+                }
+            });
+        }
+
+        // 로비 입장
+        function enterLobby(roomCode) {
+            showScreen('lobbyScreen');
+            document.getElementById('roomCodeDisplay').textContent = roomCode;
+
+            // 방 정보 리스너
+            database.ref('rooms/' + roomCode).on('value', (snapshot) => {
+                const room = snapshot.val();
+                if (!room) {
+                    alert('방이 삭제되었습니다.');
+                    location.reload();
+                    return;
+                }
+
+                // 목표 시간 표시
+                document.getElementById('targetTimeDisplay').textContent = room.targetTime + '초';
+
+                // 플레이어 목록 업데이트
+                updatePlayerList(room.players);
+
+                // 시작 버튼 표시 (방장만)
+                if (isHost) {
+                    document.getElementById('startButton').style.display = 'block';
+                }
+
+                // 게임 시작됨
+                if (room.status === 'playing') {
+                    startGamePlay(room.targetTime);
+                }
+
+                // 게임 종료됨
+                if (room.status === 'finished') {
+                    showResults(room);
+                }
+            });
+        }
+
+        // 플레이어 목록 업데이트
+        function updatePlayerList(players) {
+            const playerList = document.getElementById('playerList');
+            playerList.innerHTML = '';
+
+            Object.entries(players).forEach(([id, player]) => {
+                const playerItem = document.createElement('div');
+                playerItem.className = 'player-item';
+                if (player.isHost) playerItem.classList.add('host');
+                if (player.ready) playerItem.classList.add('ready');
+                
+                playerItem.textContent = player.name + (player.isHost ? ' 👑' : '');
+                if (player.ready) playerItem.textContent += ' ✓';
+                
+                playerList.appendChild(playerItem);
+            });
+        }
+
+        // 게임 시작
+        function startGame() {
+            if (!isHost) return;
+
+            database.ref('rooms/' + currentRoom).update({
+                status: 'playing',
+                startTime: Date.now()
+            });
+        }
+
+        // 게임 플레이 시작
+        function startGamePlay(targetTime) {
+            showScreen('gameScreen');
+            document.getElementById('gameTargetTime').textContent = targetTime;
+            
+            hasPressed = false;
+            startTime = Date.now();
+
+            // 타이머 시작
+            gameTimer = setInterval(() => {
+                if (!hasPressed) {
+                    const elapsed = (Date.now() - startTime) / 1000;
+                    document.getElementById('currentTimer').textContent = elapsed.toFixed(2);
+                }
+            }, 10);
+
+            // 스페이스바 이벤트
+            document.addEventListener('keydown', handleSpacebar);
+        }
+
+        // 스페이스바 처리
+        function handleSpacebar(e) {
+            if (e.code === 'Space' && !hasPressed) {
+                e.preventDefault();
+                hasPressed = true;
+                playerTime = (Date.now() - startTime) / 1000;
+
+                // 타이머 멈춤
+                clearInterval(gameTimer);
+                document.getElementById('currentTimer').textContent = playerTime.toFixed(2);
+                document.getElementById('gameStatus').textContent = '기록: ' + playerTime.toFixed(2) + '초!';
+                document.getElementById('gameInstruction').textContent = '다른 플레이어를 기다리는 중...';
+
+                // Firebase에 기록 저장
+                database.ref('rooms/' + currentRoom + '/players/' + currentPlayer.id).update({
+                    time: playerTime,
+                    ready: true
+                });
+
+                // 모든 플레이어가 완료했는지 확인
+                checkAllPlayersFinished();
+            }
+        }
+
+        // 모든 플레이어 완료 확인
+        function checkAllPlayersFinished() {
+            database.ref('rooms/' + currentRoom + '/players').once('value', (snapshot) => {
+                const players = snapshot.val();
+                const allReady = Object.values(players).every(p => p.ready);
+
+                if (allReady && isHost) {
+                    // 결과 계산 및 게임 종료
+                    setTimeout(() => {
+                        database.ref('rooms/' + currentRoom).update({
+                            status: 'finished'
+                        });
+                    }, 1000);
+                }
+            });
+        }
+
+        // 결과 표시
+        function showResults(room) {
+            showScreen('resultsScreen');
+            document.removeEventListener('keydown', handleSpacebar);
+
+            const players = Object.entries(room.players).map(([id, player]) => ({
+                id,
+                ...player
+            }));
+
+            // 차이 계산 및 정렬
+            players.forEach(player => {
+                player.difference = Math.abs(player.time - room.targetTime);
+            });
+            players.sort((a, b) => a.difference - b.difference);
+
+            // 우승자 표시
+            document.getElementById('winnerName').textContent = players[0].name;
+
+            // 순위 표시
+            const rankingList = document.getElementById('rankingList');
+            rankingList.innerHTML = '';
+
+            players.forEach((player, index) => {
+                const rankItem = document.createElement('div');
+                rankItem.className = 'rank-item';
+                if (index === 0) rankItem.classList.add('first');
+                if (index === 1) rankItem.classList.add('second');
+                if (index === 2) rankItem.classList.add('third');
+
+                rankItem.innerHTML = `
+                    <div class="rank-number">${index + 1}</div>
+                    <div class="rank-info">
+                        <div class="rank-player-name">${player.name}</div>
+                        <div class="rank-time">기록: ${player.time.toFixed(2)}초</div>
+                    </div>
+                    <div class="rank-difference">±${player.difference.toFixed(2)}초</div>
+                `;
+
+                rankingList.appendChild(rankItem);
+            });
+
+            // 재시작 버튼 (방장만)
+            if (isHost) {
+                document.getElementById('restartButton').style.display = 'block';
+            }
+        }
+
+        // 다시 시작
+        function restartGame() {
+            if (!isHost) return;
+
+            // 모든 플레이어 ready 상태 초기화
+            database.ref('rooms/' + currentRoom + '/players').once('value', (snapshot) => {
+                const players = snapshot.val();
+                Object.keys(players).forEach(playerId => {
+                    database.ref('rooms/' + currentRoom + '/players/' + playerId).update({
+                        ready: false,
+                        time: null
+                    });
+                });
+
+                database.ref('rooms/' + currentRoom).update({
+                    status: 'playing',
+                    startTime: Date.now()
+                });
+            });
+        }
+
+        // 로비로 돌아가기
+        function backToLobby() {
+            database.ref('rooms/' + currentRoom + '/players/' + currentPlayer.id).update({
+                ready: false,
+                time: null
+            });
+
+            database.ref('rooms/' + currentRoom).update({
+                status: 'waiting'
+            });
+        }
+
+        // 방 나가기
+        function leaveRoom() {
+            if (currentRoom && currentPlayer) {
+                database.ref('rooms/' + currentRoom + '/players/' + currentPlayer.id).remove();
+                
+                if (isHost) {
+                    database.ref('rooms/' + currentRoom).remove();
+                }
+            }
+            location.reload();
+        }
+
+        // 페이지 나갈 때 정리
+        window.addEventListener('beforeunload', () => {
+            if (currentRoom && currentPlayer) {
+                database.ref('rooms/' + currentRoom + '/players/' + currentPlayer.id).remove();
+            }
+        });
+    </script>
+</body>
+</html>
