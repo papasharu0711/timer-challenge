@@ -655,6 +655,11 @@
                 // 게임 시작됨
                 if (room.status === 'playing') {
                     startGamePlay(room.targetTime);
+                    
+                    // 게임 중 모든 플레이어 완료 체크 (방장만)
+                    if (isHost) {
+                        checkAllPlayersFinishedAuto(room.players);
+                    }
                 }
 
                 // 게임 종료됨
@@ -736,7 +741,7 @@
             }
         }
 
-        // 모든 플레이어 완료 확인
+        // 모든 플레이어 완료 확인 (한 번만)
         function checkAllPlayersFinished() {
             database.ref('rooms/' + currentRoom + '/players').once('value', (snapshot) => {
                 const players = snapshot.val();
@@ -751,6 +756,22 @@
                     }, 1000);
                 }
             });
+        }
+
+        // 모든 플레이어 완료 자동 체크 (실시간)
+        function checkAllPlayersFinishedAuto(players) {
+            if (!isHost || !players) return;
+            
+            const allReady = Object.values(players).every(p => p.ready && p.time !== null && p.time !== undefined);
+            
+            if (allReady) {
+                // 결과 계산 및 게임 종료
+                setTimeout(() => {
+                    database.ref('rooms/' + currentRoom).update({
+                        status: 'finished'
+                    });
+                }, 1000);
+            }
         }
 
         // 결과 표시
